@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>School Payment Management System</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script type="module">
+  // Firebase is initialized here using browser-safe CDN imports.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-analytics.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCWJ7fZE3bYjlzbc_vcRvNNPTHboMfK7D0",
+    authDomain: "studentpaymentmanagementsystem.firebaseapp.com",
+    projectId: "studentpaymentmanagementsystem",
+    storageBucket: "studentpaymentmanagementsystem.firebasestorage.app",
+    messagingSenderId: "989567523708",
+    appId: "1:989567523708:web:ba7f399874e035e5ca22f9",
+    measurementId: "G-S1ZDX17XC2"
+  };
+
+  const app = initializeApp(firebaseConfig);
+
+  let analytics = null;
+  try {
+    analytics = getAnalytics(app);
+  } catch (error) {
+    console.warn("Firebase Analytics is unavailable in this environment:", error);
+  }
+
+  window.firebaseApp = app;
+  window.firebaseAnalytics = analytics;
+  window.firebaseConfig = firebaseConfig;
+</script>
+<style>
+  :root {
+    --bg1: #0f172a;
+    --bg2: #1e293b;
+    --panel: rgba(255, 255, 255, 0.08);
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --orange: #f97316;
+    --red: #ef4444;
+    --warn: #facc15;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
+  body { background: linear-gradient(135deg, var(--bg1), var(--bg2)); color: #fff; min-height: 100vh; overflow-x: hidden; }
+  header { padding: 18px 20px; text-align: center; background: rgba(255,255,255,.08); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20; }
+  header h1 { color: var(--accent); font-size: clamp(24px, 3vw, 34px); }
+  .sub { opacity: .8; font-size: 14px; margin-top: 6px; }
+  .container { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100vh - 80px); }
+  .sidebar { background: rgba(255,255,255,.06); backdrop-filter: blur(10px); padding: 18px; position: sticky; top: 80px; height: calc(100vh - 80px); overflow: auto; }
+  .sidebar h2 { margin-bottom: 14px; color: var(--accent); }
+  .sidebar button { width: 100%; padding: 12px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; margin-bottom: 10px; transition: .25s; }
+  .sidebar button:hover { transform: translateY(-1px); background: #0ea5e9; }
+  .main { padding: 20px; }
+  .section { display: none; animation: fade .35s ease; }
+  .section.active { display: block; }
+  .card { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 18px; margin-bottom: 18px; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .card h2 { color: var(--accent); margin-bottom: 14px; font-size: 22px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  input, select, textarea { width: 100%; padding: 12px; border: none; border-radius: 10px; margin-top: 10px; background: #e2e8f0; color: #0f172a; outline: none; }
+  textarea { min-height: 86px; resize: vertical; }
+  input::placeholder, textarea::placeholder { color: #475569; }
+  .btn { padding: 12px 18px; border: none; border-radius: 10px; color: #fff; cursor: pointer; font-weight: 700; transition: .25s; margin-top: 10px; margin-right: 8px; }
+  .btn.green { background: var(--green); }
+  .btn.green:hover { background: #16a34a; }
+  .btn.orange { background: var(--orange); }
+  .btn.orange:hover { background: #ea580c; }
+  .btn.blue { background: var(--accent); }
+  .btn.blue:hover { background: #0ea5e9; }
+  .btn.red { background: var(--red); }
+  .btn.red:hover { background: #dc2626; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 15px; }
+  .tab { padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.08); color: #fff; cursor: pointer; transition: .2s; }
+  .tab.active, .tab:hover { background: var(--accent); transform: translateY(-1px); }
+  .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .stat { background: rgba(255,255,255,.1); padding: 22px; border-radius: 18px; text-align: center; }
+  .stat h3 { color: var(--accent); margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; overflow: hidden; border-radius: 14px; }
+  th, td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,.15); text-align: center; vertical-align: middle; }
+  th { background: #0ea5e9; }
+  .status-paid { color: var(--green); font-weight: 700; }
+  .status-partial { color: var(--warn); font-weight: 700; }
+  .status-unpaid { color: var(--red); font-weight: 700; }
+  .preview-wrap { display: grid; grid-template-columns: 1.05fr .95fr; gap: 14px; align-items: stretch; }
+  .preview-card { background: linear-gradient(180deg,#0f172a,#111827); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 18px; min-height: 430px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+  .preview-card::before { content: ''; position: absolute; right: -70px; top: -70px; width: 180px; height: 180px; background: radial-gradient(circle, rgba(56,189,248,.35), transparent 70%); filter: blur(10px); }
+  .card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; position: relative; z-index: 1; }
+  .avatar { width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(135deg,var(--accent),var(--green)); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 26px; }
+  .badge { display: inline-block; margin-top: 8px; padding: 7px 12px; border-radius: 999px; background: rgba(56,189,248,.15); border: 1px solid rgba(56,189,248,.28); color: #7dd3fc; font-size: 13px; }
+  .year-tag { display: inline-block; margin-top: 8px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); font-size: 13px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .pill { padding: 7px 10px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); font-size: 12px; }
+  .balance-big { font-size: 34px; font-weight: 800; margin-top: 8px; position: relative; z-index: 1; }
+  .muted { opacity: .82; font-size: 14px; position: relative; z-index: 1; }
+  .qr-box { display: flex; align-items: center; justify-content: center; flex-direction: column; background: #fff; color: #000; border-radius: 18px; padding: 14px; min-height: 260px; position: relative; z-index: 1; }
+  .qr-box small { margin-top: 10px; opacity: .75; text-align: center; }
+  .scanner-box { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 12px; }
+  #reader, #adminReader { width: 100%; min-height: 320px; border-radius: 12px; overflow: hidden; background: #fff; }
+  .output { margin-top: 12px; padding: 14px; border-radius: 14px; background: rgba(15,23,42,.7); border: 1px solid rgba(255,255,255,.08); }
+  .receipt { display: none; background: #fff; color: #000; border-radius: 14px; padding: 18px; margin-top: 10px; }
+  .footer { text-align: center; padding: 18px; opacity: .7; }
+  @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  @media (max-width: 980px) {
+    .container { grid-template-columns: 1fr; }
+    .sidebar { position: relative; top: auto; height: auto; }
+    .preview-wrap, .split { grid-template-columns: 1fr; }
+  }
+
+  .top-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .badge-role { display: inline-block; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.12); font-size: 12px; }
+  .notification-dot { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; }
+  .filter-bar { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 10px; margin: 10px 0 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .section-note { font-size: 13px; opacity: .82; margin-top: -6px; margin-bottom: 10px; }
+  .modal { position: fixed; inset: 0; background: rgba(2,6,23,.82); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 1000; }
+  .modal.active { display: flex; }
+  .modal-card { width: min(94vw, 460px); background: #0f172a; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .modal-card h2 { margin-bottom: 8px; color: var(--accent); }
+  .modal-card p { opacity: .82; margin-bottom: 8px; }
+  .inline-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .muted-link { color: #7dd3fc; text-decoration: underline; cursor: pointer; }
+  .hidden { display: none !important; }
+  @media print { body * { visibility: hidden !important; } .print-area, .print-area * { visibility: visible !important; } .print-area { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>School Payment Management System</h1>
+  <div class="sub top-row">QR Student Card • Events • Payments • Hidden Admin Deposit <span id="roleBadge" class="badge-role">Not logged in</span></div>
+</header>
+
+<div class="modal active" id="loginModal">
+  <div class="modal-card">
+    <h2>Login</h2>
+    <p>Role-based access is enabled. Use the demo credentials below.</p>
+    <p><strong>Admin:</strong> admin / admin123</p>
+    <p><strong>User:</strong> user / user123</p>
+    <input type="text" id="loginUsername" placeholder="Username">
+    <input type="password" id="loginPassword" placeholder="Password">
+    <div class="inline-actions">
+      <button class="btn green" onclick="login()">Login</button>
+      <span id="loginMessage" class="section-note"></span>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <aside class="sidebar no-print">
+    <h2>Menu</h2>
+    <button onclick="showSection('dashboard')">Dashboard</button>
+    <button onclick="showSection('createCard')">Create Student Card</button>
+    <button onclick="showSection('records')">Student Records</button>
+    <button onclick="showSection('payments')">Payments & Events</button>
+    <button onclick="showSection('scanner')">Scan Balance QR</button>
+    <button onclick="showSection('notifications')">Notifications <span id="notifCount" class="notification-dot">0</span></button>
+    <button onclick="showSection('qrHistory')">QR History</button>
+    <button id="adminMenuBtn" onclick="toggleAdmin()">Admin Access</button>
+    <button onclick="showSection('exports')">Export & Backup</button>
+    <button onclick="showSection('reports')">Reports</button>
+    <button onclick="showSection('receiptSection')">Receipt</button>
+    <button onclick="logout()">Logout</button>
+  </aside>
+
+  <main class="main">
+    <section id="dashboard" class="section active">
+      <div class="dashboard">
+        <div class="stat card"><h3>Total Students</h3><h1 id="totalStudents">0</h1></div>
+        <div class="stat card"><h3>Total Collection</h3><h1>₱<span id="totalCollection">0.00</span></h1></div>
+        <div class="stat card"><h3>Paid Students</h3><h1 id="paidStudents">0</h1></div>
+        <div class="stat card"><h3>Unpaid Students</h3><h1 id="unpaidStudents">0</h1></div>
+      </div>
+    </section>
+
+    <section id="createCard" class="section">
+      <div class="card">
+        <h2>Create Student Card</h2>
+        <div class="preview-wrap print-area" id="studentCardArea">
+          <div>
+            <label>Auto-generated Student Number</label>
+            <input type="text" id="studentNo" readonly>
+            <input type="text" id="studentName" placeholder="Student Full Name">
+            <input type="text" id="guardianName" placeholder="Guardian Name">
+            <input type="text" id="contactNumber" placeholder="Contact Number">
+            <input type="email" id="emailAddress" placeholder="Email Address (optional)">
+            <select id="yearSection">
+              <option value="1st Year College - DCT 1A">1st Year College - DCT 1A</option>
+              <option value="1st Year College - DCT 1B">1st Year College - DCT 1B</option>
+              <option value="1st Year College - DCT 1C">1st Year College - DCT 1C</option>
+              <option value="2nd Year College - DCT 2A">2nd Year College - DCT 2A</option>
+              <option value="2nd Year College - DCT 2B">2nd Year College - DCT 2B</option>
+              <option value="2nd Year College - DCT 2C">2nd Year College - DCT 2C</option>
+              <option value="3rd Year College - DCT 3A">3rd Year College - DCT 3A</option>
+              <option value="3rd Year College - DCT 3B">3rd Year College - DCT 3B</option>
+              <option value="3rd Year College - DCT 3C">3rd Year College - DCT 3C</option>
+            </select>
+            <input type="text" id="schoolYear" placeholder="School Year (e.g. 2025-2026)">
+            <button class="btn green" onclick="saveStudentCard()">Save Card</button>
+            <button class="btn orange" onclick="printCurrentCard()">Print Card</button>
+          </div>
+
+          <div class="preview-card" id="previewCard">
+            <div class="card-top">
+              <div>
+                <h3 id="previewName">Student Name</h3>
+                <p id="previewMeta">Year & Section</p>
+                <div class="year-tag" id="previewNo">Student No: Auto</div><br>
+                <div class="badge" id="previewStatus">Status: Unpaid</div>
+              </div>
+              <div class="avatar" id="previewAvatar">S</div>
+            </div>
+            <div>
+              <div class="muted">Balance</div>
+              <div class="balance-big">₱<span id="previewBalance">0.00</span></div>
+              <div class="pill-row">
+                <span class="pill" id="previewGuardian">Guardian: -</span>
+                <span class="pill" id="previewContact">Contact: -</span>
+                <span class="pill" id="previewEmail">Email: -</span>
+              </div>
+            </div>
+            <div class="qr-box">
+              <div id="qrcodePreview"></div>
+              <small>QR contains the student’s unique number.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+        <section id="records" class="section">
+      <div class="card">
+        <h2>Student Records</h2>
+        <p class="section-note">Search by name or student number, then filter by grade, section, and payment status.</p>
+        <div class="filter-bar">
+          <input type="text" id="searchInput" placeholder="Search name or student number" oninput="applyFilters()">
+          <select id="filterGrade" onchange="applyFilters()">
+            <option value="all">All Grades</option>
+            <option value="1st">1st Year</option>
+            <option value="2nd">2nd Year</option>
+            <option value="3rd">3rd Year</option>
+          </select>
+          <select id="filterSection" onchange="applyFilters()">
+            <option value="all">All Sections</option>
+            <option value="1st Year College - DCT 1A">1st Year College - DCT 1A</option>
+            <option value="1st Year College - DCT 1B">1st Year College - DCT 1B</option>
+            <option value="1st Year College - DCT 1C">1st Year College - DCT 1C</option>
+            <option value="2nd Year College - DCT 2A">2nd Year College - DCT 2A</option>
+            <option value="2nd Year College - DCT 2B">2nd Year College - DCT 2B</option>
+            <option value="2nd Year College - DCT 2C">2nd Year College - DCT 2C</option>
+            <option value="3rd Year College - DCT 3A">3rd Year College - DCT 3A</option>
+            <option value="3rd Year College - DCT 3B">3rd Year College - DCT 3B</option>
+            <option value="3rd Year College - DCT 3C">3rd Year College - DCT 3C</option>
+          </select>
+          <select id="filterStatus" onchange="applyFilters()">
+            <option value="all">All Status</option>
+            <option value="paid">Paid</option>
+            <option value="partial">Partial</option>
+            <option value="unpaid">Unpaid</option>
+          </select>
+        </div>
+        <div class="toolbar no-print">
+          <button class="btn blue" onclick="exportCSV()">Export CSV</button>
+          <button class="btn blue" onclick="exportExcel()">Export Excel</button>
+          <button class="btn orange" onclick="exportPDF()">Export PDF</button>
+          <button class="btn green" onclick="backupDatabase()">Backup JSON</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Student No.</th><th>Name</th><th>Year & Section</th><th>Guardian</th><th>Contact</th><th>Email</th><th>Due</th><th>Paid</th><th>Balance</th><th>Status</th><th>QR</th><th>Notify</th>
+              </tr>
+            </thead>
+            <tbody id="studentTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+        <section id="payments" class="section">
+      <div class="card">
+        <h2>Payments & Events</h2>
+        <div class="split">
+          <div class="card" style="margin:0">
+            <h2 style="font-size:18px">Create Event</h2>
+            <input type="text" id="eventName" placeholder="Event Name">
+            <select id="eventSection">
+              <option value="All Sections">All Sections</option>
+              <option value="1st Year College - DCT 1A">1st Year College - DCT 1A</option>
+              <option value="1st Year College - DCT 1B">1st Year College - DCT 1B</option>
+              <option value="1st Year College - DCT 1C">1st Year College - DCT 1C</option>
+              <option value="2nd Year College - DCT 2A">2nd Year College - DCT 2A</option>
+              <option value="2nd Year College - DCT 2B">2nd Year College - DCT 2B</option>
+              <option value="2nd Year College - DCT 2C">2nd Year College - DCT 2C</option>
+              <option value="3rd Year College - DCT 3A">3rd Year College - DCT 3A</option>
+              <option value="3rd Year College - DCT 3B">3rd Year College - DCT 3B</option>
+              <option value="3rd Year College - DCT 3C">3rd Year College - DCT 3C</option>
+            </select>
+            <input type="number" id="eventAmount" placeholder="How much to pay" min="1">
+            <input type="date" id="eventDate">
+            <button class="btn blue" onclick="createEvent()">Save Event</button>
+          </div>
+          <div class="card" style="margin:0">
+            <h2 style="font-size:18px">Record Payment</h2>
+            <input type="text" id="payStudentNo" placeholder="Student Number">
+            <select id="payEvent"></select>
+            <select id="paymentMethod">
+              <option value="Cash">Cash</option>
+              <option value="GCash">GCash</option>
+              <option value="Online">Online Payment</option>
+            </select>
+            <input type="text" id="paymentReference" placeholder="Reference No. (optional)">
+            <input type="number" id="payAmount" placeholder="How much to pay" min="1">
+            <textarea id="payNote" placeholder="Optional note"></textarea>
+            <button class="btn green" onclick="recordPayment()">Save Payment</button>
+          </div>
+        </div>
+
+        <div style="margin-top:18px">
+          <h2 style="font-size:18px">Saved Events</h2>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Event</th><th>Section</th><th>Amount</th><th>Date</th></tr></thead>
+            <tbody id="eventTable"></tbody>
+          </table></div>
+        </div>
+
+        <div style="margin-top:18px">
+          <h2 style="font-size:18px">Payment Records</h2>
+          <div style="overflow-x:auto"><table>
+            <thead><tr><th>Date</th><th>Student No.</th><th>Name</th><th>Event</th><th>Section</th><th>Method</th><th>Amount</th><th>Ref</th></tr></thead>
+            <tbody id="paymentTable"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scanner" class="section">
+      <div class="card">
+        <h2>Scan Student QR to View Balance</h2>
+        <div class="split">
+          <div class="scanner-box">
+            <div id="reader"></div>
+            <button class="btn orange" onclick="startPublicScanner()">Start Public Scanner</button>
+            <button class="btn red" onclick="stopPublicScanner()">Stop Scanner</button>
+          </div>
+          <div>
+            <div class="output" id="scanOutput">Scan a student QR to show the balance here.</div>
+            <div class="card" style="margin-top:12px">
+              <h2 style="font-size:18px">Balance View</h2>
+              <p id="scanName">Name: -</p>
+              <p id="scanNo">Student Number: -</p>
+              <p id="scanDue">Total Due: ₱0.00</p>
+              <p id="scanPaid">Paid: ₱0.00</p>
+              <p id="scanBalance">Remaining Balance: ₱0.00</p>
+              <p id="scanStatus">Status: -</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="adminPanel" class="section">
+      <div class="card">
+        <h2>Hidden Admin Access</h2>
+        <div class="split">
+          <div class="scanner-box">
+            <div id="adminReader"></div>
+            <button class="btn blue" onclick="startAdminScanner()">Start Admin Scanner</button>
+            <button class="btn red" onclick="stopAdminScanner()">Stop Scanner</button>
+          </div>
+          <div>
+            <input type="password" id="adminCode" placeholder="Admin Code">
+            <button class="btn orange" onclick="unlockAdmin()">Unlock Admin Panel</button>
+            <div class="output" id="adminOutput">Locked. Enter the admin code to unlock deposit access.</div>
+            <input type="number" id="depositAmount" placeholder="Amount to deposit" min="1">
+            <button class="btn green" onclick="applyDeposit()">Apply Deposit to Scanned QR</button>
+            <div class="card" style="margin-top:12px">
+              <h2 style="font-size:18px">Scanned Student</h2>
+              <p id="adminName">Name: -</p>
+              <p id="adminNo">Student Number: -</p>
+              <p id="adminDue">Total Due: ₱0.00</p>
+              <p id="adminPaid">Paid: ₱0.00</p>
+              <p id="adminBalance">Balance: ₱0.00</p>
+              <p id="adminStatus">Status: -</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="reports" class="section">
+      <div class="card">
+        <h2>Reports</h2>
+        <p>Total Students: <span id="reportStudents">0</span></p>
+        <p>Total Collection: ₱<span id="reportCollection">0.00</span></p>
+        <p>Paid Students: <span id="reportPaid">0</span></p>
+        <p>Unpaid Students: <span id="reportUnpaid">0</span></p>
+      </div>
+    </section>
+
+    <section id="notifications" class="section">
+      <div class="card">
+        <h2>Notifications</h2>
+        <p class="section-note">Balance reminders, payment alerts, and system notices are listed here.</p>
+        <div class="toolbar no-print">
+          <button class="btn blue" onclick="sendBalanceReminders()">Send Balance Reminders</button>
+          <button class="btn orange" onclick="markAllNotificationsRead()">Mark All Read</button>
+          <button class="btn red" onclick="clearNotifications()">Clear Notifications</button>
+        </div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Date</th><th>Type</th><th>Student</th><th>Message</th><th>Status</th></tr></thead>
+          <tbody id="notificationTable"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section id="qrHistory" class="section">
+      <div class="card">
+        <h2>Student QR History</h2>
+        <p class="section-note">Every valid scan is logged with the date, time, scanner type, and user role.</p>
+        <div class="toolbar no-print">
+          <button class="btn blue" onclick="exportQRHistoryCSV()">Export QR Logs CSV</button>
+          <button class="btn orange" onclick="clearQRHistory()">Clear Logs</button>
+        </div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Date / Time</th><th>Student No.</th><th>Name</th><th>Scanner</th><th>Role</th><th>Details</th></tr></thead>
+          <tbody id="qrHistoryTable"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <section id="exports" class="section">
+      <div class="card">
+        <h2>Export & Backup</h2>
+        <p class="section-note">Download student records, payments, notifications, and scan logs. You can also backup or restore the browser database.</p>
+        <div class="toolbar no-print">
+          <button class="btn blue" onclick="exportCSV()">Export Students CSV</button>
+          <button class="btn blue" onclick="exportExcel()">Export Students Excel</button>
+          <button class="btn orange" onclick="exportPDF()">Export Students PDF</button>
+          <button class="btn green" onclick="backupDatabase()">Backup JSON</button>
+        </div>
+        <div class="card" style="margin:12px 0 0;">
+          <h2 style="font-size:18px">Restore Backup</h2>
+          <input type="file" id="restoreFile" accept="application/json" />
+          <button class="btn red" onclick="restoreDatabase()">Restore JSON Backup</button>
+        </div>
+        <div class="card" style="margin:12px 0 0;">
+          <h2 style="font-size:18px">Database Status</h2>
+          <p id="dbStatusText">Loading database...</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="receiptSection" class="section">
+      <div class="card print-area">
+        <h2>Receipt</h2>
+        <div class="receipt" id="receiptBox"></div>
+        <button class="btn orange no-print" onclick="window.print()">Print Receipt</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="footer">© 2026 School Payment Management System</div>
+
+<script>
+const ADMIN_CODE = '1234';
+const DB_NAME = 'school_payment_db_v1';
+const DB_VERSION = 1;
+const KEYS = {
+  students: 'school_students_v4',
+  events: 'school_events_v4',
+  payments: 'school_payments_v4',
+  logs: 'school_qr_logs_v4',
+  notifications: 'school_notifications_v4',
+  users: 'school_users_v4',
+  counter: 'school_student_counter_v4',
+  currentUser: 'school_current_user_v4'
+};
+
+const DEFAULT_USERS = [
+  { id: 'u-admin', username: 'admin', password: 'admin123', role: 'Admin', name: 'Admin User' },
+  { id: 'u-user', username: 'user', password: 'user123', role: 'User', name: 'Staff User' }
+];
+
+let db = null;
+let students = [];
+let events = [];
+let payments = [];
+let qrLogs = [];
+let notifications = [];
+let users = [...DEFAULT_USERS];
+let currentUser = null;
+let selectedStudentId = null;
+let yearFilter = 'all';
+let adminUnlocked = false;
+let publicScanner = null;
+let adminScanner = null;
+let publicScannerRunning = false;
+let adminScannerRunning = false;
+let currentAdminStudentId = null;
+let lastPublicScan = '';
+let lastAdminScan = '';
+
+function uid() {
+  return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function formatMoney(value) {
+  return Number(value || 0).toFixed(2);
+}
+
+function safeArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function getGrade(section) {
+  const text = String(section || '').trim().toLowerCase();
+  if (text.startsWith('1st')) return '1st';
+  if (text.startsWith('2nd')) return '2nd';
+  if (text.startsWith('3rd')) return '3rd';
+  return 'all';
+}
+
+function getSectionOptions() {
+  const defaults = [
+    '1st Year College - DCT 1A', '1st Year College - DCT 1B', '1st Year College - DCT 1C',
+    '2nd Year College - DCT 2A', '2nd Year College - DCT 2B', '2nd Year College - DCT 2C',
+    '3rd Year College - DCT 3A', '3rd Year College - DCT 3B', '3rd Year College - DCT 3C'
+  ];
+  const merged = new Set([...defaults, ...students.map(s => s.yearSection).filter(Boolean), ...events.map(e => e.section).filter(Boolean).filter(s => s !== 'All Sections')]);
+  return [...merged];
+}
+
+function isAdmin() {
+  return !!(currentUser && currentUser.role === 'Admin');
+}
+
+function isLoggedIn() {
+  return !!currentUser;
+}
+
+function saveCounter(nextValue) {
+  localStorage.setItem(KEYS.counter, String(nextValue));
+}
+
+function getCounter() {
+  const v = parseInt(localStorage.getItem(KEYS.counter) || '1000', 10);
+  return Number.isNaN(v) ? 1000 : v;
+}
+
+function nextStudentNoPreview() {
+  return 'DCT-' + (getCounter() + 1);
+}
+
+function consumeStudentNo() {
+  const n = getCounter() + 1;
+  saveCounter(n);
+  return 'DCT-' + n;
+}
+
+function dbPromise() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const dbx = request.result;
+      const stores = ['students', 'events', 'payments', 'logs', 'notifications', 'users'];
+      stores.forEach(store => {
+        if (!dbx.objectStoreNames.contains(store)) {
+          dbx.createObjectStore(store, { keyPath: 'id' });
+        }
+      });
+      if (!dbx.objectStoreNames.contains('meta')) {
+        dbx.createObjectStore('meta', { keyPath: 'key' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function dbGetAll(storeName) {
+  if (!db) return [];
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbReplaceAll(storeName, items) {
+  if (!db) return;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    store.clear();
+    (items || []).forEach(item => store.put(item));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function saveAll() {
+  localStorage.setItem(KEYS.students, JSON.stringify(students));
+  localStorage.setItem(KEYS.events, JSON.stringify(events));
+  localStorage.setItem(KEYS.payments, JSON.stringify(payments));
+  localStorage.setItem(KEYS.logs, JSON.stringify(qrLogs));
+  localStorage.setItem(KEYS.notifications, JSON.stringify(notifications));
+  localStorage.setItem(KEYS.users, JSON.stringify(users));
+  localStorage.setItem(KEYS.currentUser, JSON.stringify(currentUser || null));
+  if (db) {
+    dbReplaceAll('students', students).catch(() => {});
+    dbReplaceAll('events', events).catch(() => {});
+    dbReplaceAll('payments', payments).catch(() => {});
+    dbReplaceAll('logs', qrLogs).catch(() => {});
+    dbReplaceAll('notifications', notifications).catch(() => {});
+    dbReplaceAll('users', users).catch(() => {});
+    db.transaction('meta', 'readwrite').objectStore('meta').put({ key: 'counter', value: getCounter() });
+  }
+}
+
+function loadLocalData() {
+  students = safeArray(JSON.parse(localStorage.getItem(KEYS.students) || '[]'));
+  events = safeArray(JSON.parse(localStorage.getItem(KEYS.events) || '[]'));
+  payments = safeArray(JSON.parse(localStorage.getItem(KEYS.payments) || '[]'));
+  qrLogs = safeArray(JSON.parse(localStorage.getItem(KEYS.logs) || '[]'));
+  notifications = safeArray(JSON.parse(localStorage.getItem(KEYS.notifications) || '[]'));
+  users = safeArray(JSON.parse(localStorage.getItem(KEYS.users) || '[]'));
+  if (!users.length) users = [...DEFAULT_USERS];
+  currentUser = JSON.parse(localStorage.getItem(KEYS.currentUser) || 'null');
+  if (currentUser && !users.find(u => u.username === currentUser.username)) currentUser = null;
+  if (!localStorage.getItem(KEYS.counter)) localStorage.setItem(KEYS.counter, '1000');
+}
+
+async function loadDatabase() {
+  loadLocalData();
+  try {
+    db = await dbPromise();
+    const [s, e, p, l, n, u, meta] = await Promise.all([
+      dbGetAll('students'),
+      dbGetAll('events'),
+      dbGetAll('payments'),
+      dbGetAll('logs'),
+      dbGetAll('notifications'),
+      dbGetAll('users'),
+      new Promise(resolve => {
+        const tx = db.transaction('meta', 'readonly');
+        const req = tx.objectStore('meta').get('counter');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      })
+    ]);
+    if (s.length) students = s;
+    if (e.length) events = e;
+    if (p.length) payments = p;
+    if (l.length) qrLogs = l;
+    if (n.length) notifications = n;
+    if (u.length) users = u;
+    if (meta && meta.value !== undefined) saveCounter(meta.value);
+  } catch (err) {
+    console.warn('IndexedDB unavailable, using localStorage only.', err);
+  }
+  if (!users.length) users = [...DEFAULT_USERS];
+  saveAll();
+}
+
+function initials(name) {
+  const parts = String(name || 'S').trim().split(/\s+/).filter(Boolean);
+  return (parts.map(p => p[0]).join('').slice(0, 2) || 'S').toUpperCase();
+}
+
+function getDue(student) {
+  return events
+    .filter(evt => evt.section === 'All Sections' || evt.section === student.yearSection)
+    .reduce((sum, evt) => sum + Number(evt.amount || 0), 0);
+}
+
+function getPaid(student) {
+  return payments
+    .filter(p => p.studentId === student.id)
+    .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+}
+
+function getBalance(student) {
+  return Math.max(0, getDue(student) - getPaid(student));
+}
+
+function getStatus(student) {
+  const due = getDue(student);
+  const paid = getPaid(student);
+  if (due <= 0 && paid <= 0) return 'Unpaid';
+  if (getBalance(student) <= 0) return 'Paid';
+  if (paid > 0) return 'Partial';
+  return 'Unpaid';
+}
+
+function qrPayload(student) {
+  return JSON.stringify({ studentId: student.id, studentNo: student.studentNo });
+}
+
+function matchesFilters(student) {
+  const search = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  const grade = document.getElementById('filterGrade')?.value || 'all';
+  const section = document.getElementById('filterSection')?.value || 'all';
+  const status = document.getElementById('filterStatus')?.value || 'all';
+  const nameMatch = !search || student.name.toLowerCase().includes(search) || student.studentNo.toLowerCase().includes(search) || String(student.contact || '').toLowerCase().includes(search) || String(student.email || '').toLowerCase().includes(search);
+  const gradeMatch = grade === 'all' || getGrade(student.yearSection) === grade;
+  const sectionMatch = section === 'all' || student.yearSection === section;
+  const st = getStatus(student).toLowerCase();
+  const statusMatch = status === 'all' || st === status;
+  return nameMatch && gradeMatch && sectionMatch && statusMatch;
+}
+
+function currentFilteredStudents() {
+  return students.filter(matchesFilters);
+}
+
+function refreshStudentNoPreview() {
+  const el = document.getElementById('studentNo');
+  if (el) el.value = nextStudentNoPreview();
+}
+
+function updateCreatePreviewFromForm() {
+  const name = document.getElementById('studentName').value.trim() || 'Student Name';
+  const yearSection = document.getElementById('yearSection').value || 'Year & Section';
+  const schoolYear = document.getElementById('schoolYear').value.trim() || 'School Year';
+  const guardian = document.getElementById('guardianName').value.trim() || '-';
+  const contact = document.getElementById('contactNumber').value.trim() || '-';
+  const email = document.getElementById('emailAddress')?.value.trim() || '-';
+  const previewNo = document.getElementById('studentNo').value || nextStudentNoPreview();
+  document.getElementById('previewName').innerText = name;
+  document.getElementById('previewMeta').innerText = `${yearSection} • ${schoolYear}`;
+  document.getElementById('previewNo').innerText = `Student No: ${previewNo}`;
+  document.getElementById('previewGuardian').innerText = `Guardian: ${guardian}`;
+  document.getElementById('previewContact').innerText = `Contact: ${contact}`;
+  if (document.getElementById('previewEmail')) document.getElementById('previewEmail').innerText = `Email: ${email}`;
+  document.getElementById('previewAvatar').innerText = initials(name);
+  document.getElementById('previewBalance').innerText = '0.00';
+  document.getElementById('previewStatus').innerText = 'Status: Unpaid';
+}
+
+function renderPreviewQR(student) {
+  const box = document.getElementById('qrcodePreview');
+  box.innerHTML = '';
+  if (typeof QRCode === 'undefined') {
+    box.innerHTML = '<div style="padding:12px;text-align:center;color:#0f172a">QR library failed to load.</div>';
+    return;
+  }
+  new QRCode(box, {
+    text: qrPayload(student),
+    width: 190,
+    height: 190,
+    colorDark: '#0f172a',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+}
+
+function fillCreateCard(student) {
+  const balance = getBalance(student);
+  document.getElementById('previewName').innerText = student.name;
+  document.getElementById('previewMeta').innerText = `${student.yearSection} • ${student.schoolYear}`;
+  document.getElementById('previewNo').innerText = `Student No: ${student.studentNo}`;
+  document.getElementById('previewGuardian').innerText = `Guardian: ${student.guardian}`;
+  document.getElementById('previewContact').innerText = `Contact: ${student.contact}`;
+  if (document.getElementById('previewEmail')) document.getElementById('previewEmail').innerText = `Email: ${student.email || '-'}`;
+  document.getElementById('previewAvatar').innerText = initials(student.name);
+  document.getElementById('previewBalance').innerText = balance.toFixed(2);
+  document.getElementById('previewStatus').innerText = `Status: ${getStatus(student)}`;
+  renderPreviewQR(student);
+}
+
+function updateRoleBadge() {
+  const badge = document.getElementById('roleBadge');
+  const text = currentUser ? `${currentUser.role} • ${currentUser.name || currentUser.username}` : 'Not logged in';
+  if (badge) badge.innerText = text;
+  const adminBtn = document.getElementById('adminMenuBtn');
+  if (adminBtn) adminBtn.classList.toggle('hidden', !isAdmin());
+  document.getElementById('dbStatusText').innerText = `Storage: ${db ? 'IndexedDB + localStorage' : 'localStorage'} | User: ${currentUser ? currentUser.role : 'Guest'}`;
+  const notifCount = document.getElementById('notifCount');
+  const unread = notifications.filter(n => !n.read).length;
+  if (notifCount) notifCount.innerText = String(unread);
+}
+
+function showLoginModal(force = false) {
+  const modal = document.getElementById('loginModal');
+  if (!modal) return;
+  modal.classList.add('active');
+  if (force) modal.dataset.force = '1';
+}
+
+function hideLoginModal() {
+  const modal = document.getElementById('loginModal');
+  if (modal) modal.classList.remove('active');
+}
+
+function login() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const user = users.find(u => u.username === username && u.password === password);
+  if (!user) {
+    document.getElementById('loginMessage').innerText = 'Invalid username or password.';
+    return;
+  }
+  currentUser = { id: user.id, username: user.username, role: user.role, name: user.name };
+  saveAll();
+  updateRoleBadge();
+  hideLoginModal();
+  document.getElementById('loginMessage').innerText = '';
+  toast(`Welcome, ${currentUser.name || currentUser.username}.`);
+}
+
+function logout() {
+  currentUser = null;
+  adminUnlocked = false;
+  stopPublicScanner();
+  stopAdminScanner();
+  saveAll();
+  updateRoleBadge();
+  showLoginModal(true);
+  toast('Logged out.');
+}
+
+function toast(message) {
+  const box = document.getElementById('scanOutput') || document.body;
+  if (box && box.id === 'scanOutput') {
+    box.innerText = message;
+  } else {
+    alert(message);
+  }
+}
+
+function showSection(id) {
+  if ((id === 'adminPanel' || id === 'exports') && !isAdmin()) {
+    toast('Admin access required.');
+    return;
+  }
+  document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+  const section = document.getElementById(id);
+  if (section) section.classList.add('active');
+  if (id === 'adminPanel' && !adminUnlocked) {
+    document.getElementById('adminOutput').innerText = 'Locked. Enter the admin code to unlock deposit access.';
+  }
+}
+
+function toggleAdmin() {
+  if (!isAdmin()) {
+    toast('Admin access required.');
+    return;
+  }
+  showSection('adminPanel');
+  document.getElementById('adminOutput').innerText = adminUnlocked ? 'Admin unlocked. Scan a student QR and enter the deposit amount.' : 'Admin panel is open. Enter the admin code to unlock deposit access.';
+}
+
+function unlockAdmin() {
+  const code = document.getElementById('adminCode').value.trim();
+  if (!isAdmin()) {
+    document.getElementById('adminOutput').innerText = 'Admin access required.';
+    return;
+  }
+  if (code === ADMIN_CODE) {
+    adminUnlocked = true;
+    document.getElementById('adminOutput').innerText = 'Admin unlocked. Scan a student QR and enter the deposit amount.';
+    return;
+  }
+  document.getElementById('adminOutput').innerText = 'Wrong admin code.';
+}
+
+function notify(student, type, message, extra = {}) {
+  notifications.unshift({
+    id: uid(),
+    studentId: student?.id || null,
+    studentNo: student?.studentNo || extra.studentNo || '-',
+    studentName: student?.name || extra.studentName || '-',
+    type,
+    message,
+    status: 'unread',
+    date: new Date().toLocaleString(),
+    createdAt: new Date().toISOString(),
+    ...extra
+  });
+  saveAll();
+  renderNotifications();
+  updateRoleBadge();
+}
+
+function logQrScan(student, scannerType, decodedText, valid = true) {
+  qrLogs.unshift({
+    id: uid(),
+    studentId: student?.id || null,
+    studentNo: student?.studentNo || '-',
+    studentName: student?.name || 'Invalid QR',
+    scannerType,
+    role: currentUser?.role || 'Guest',
+    decodedText: String(decodedText || '').slice(0, 120),
+    valid,
+    date: new Date().toLocaleString(),
+    createdAt: new Date().toISOString()
+  });
+  qrLogs = qrLogs.slice(0, 1000);
+  saveAll();
+  renderQRHistory();
+}
+
+function buildReminderMessage(student) {
+  const balance = getBalance(student);
+  return `Hello ${student.name}, your current balance is ₱${balance.toFixed(2)}. Please settle your payment as soon as possible.`;
+}
+
+function sendSmsReminder(studentId) {
+  const student = students.find(s => s.id === studentId);
+  if (!student) return;
+  const message = buildReminderMessage(student);
+  const number = String(student.contact || '').trim();
+  if (!number) {
+    alert('No contact number available for this student.');
+    return;
+  }
+  notify(student, 'SMS Reminder', `SMS reminder prepared for ${student.name}.`, { status: 'sent' });
+  const url = `sms:${encodeURIComponent(number)}?body=${encodeURIComponent(message)}`;
+  window.open(url, '_blank');
+}
+
+function sendEmailReminder(studentId) {
+  const student = students.find(s => s.id === studentId);
+  if (!student) return;
+  const balance = getBalance(student);
+  const email = String(student.email || '').trim();
+  if (!email) {
+    alert('No email address available for this student.');
+    return;
+  }
+  const subject = `Balance Reminder for ${student.name}`;
+  const body = buildReminderMessage(student) + `\n\nStudent Number: ${student.studentNo}\nRemaining Balance: ₱${balance.toFixed(2)}`;
+  notify(student, 'Email Reminder', `Email reminder prepared for ${student.name}.`, { status: 'sent' });
+  window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank');
+}
+
+function sendBalanceReminders() {
+  const unpaid = students.filter(s => getBalance(s) > 0);
+  if (!unpaid.length) {
+    alert('No students have a remaining balance.');
+    return;
+  }
+  unpaid.forEach(student => notify(student, 'Balance Reminder', buildReminderMessage(student)));
+  alert(`Created ${unpaid.length} balance reminder notification(s).`);
+}
+
+function markAllNotificationsRead() {
+  notifications = notifications.map(n => ({ ...n, status: 'read' }));
+  saveAll();
+  renderNotifications();
+  updateRoleBadge();
+}
+
+function clearNotifications() {
+  if (!confirm('Clear all notifications?')) return;
+  notifications = [];
+  saveAll();
+  renderNotifications();
+  updateRoleBadge();
+}
+
+function clearQRHistory() {
+  if (!confirm('Clear all QR logs?')) return;
+  qrLogs = [];
+  saveAll();
+  renderQRHistory();
+}
+
+function getVisibleStudentRows() {
+  return currentFilteredStudents();
+}
+
+function renderStudentTable() {
+  const tbody = document.getElementById('studentTable');
+  tbody.innerHTML = '';
+  getVisibleStudentRows().forEach(student => {
+    const due = getDue(student);
+    const paid = getPaid(student);
+    const balance = getBalance(student);
+    const status = getStatus(student);
+    const cls = status === 'Paid' ? 'status-paid' : status === 'Partial' ? 'status-partial' : 'status-unpaid';
+    tbody.innerHTML += `
+      <tr>
+        <td>${escapeHtml(student.studentNo)}</td>
+        <td>${escapeHtml(student.name)}</td>
+        <td>${escapeHtml(student.yearSection)}</td>
+        <td>${escapeHtml(student.guardian)}</td>
+        <td>${escapeHtml(student.contact)}</td>
+        <td>${escapeHtml(student.email || '-')}</td>
+        <td>₱${formatMoney(due)}</td>
+        <td>₱${formatMoney(paid)}</td>
+        <td>₱${formatMoney(balance)}</td>
+        <td><span class="${cls}">${status}</span></td>
+        <td><button class="btn orange" onclick="openStudentCard('${student.studentNo}')">Show QR</button></td>
+        <td>
+          <button class="btn blue" onclick="sendSmsReminder('${student.id}')">SMS</button>
+          <button class="btn green" onclick="sendEmailReminder('${student.id}')">Email</button>
+        </td>
+      </tr>`;
+  });
+}
+
+function renderNotificationTable() {
+  const tbody = document.getElementById('notificationTable');
+  tbody.innerHTML = '';
+  notifications.forEach(n => {
+    const statusClass = n.status === 'read' ? 'status-paid' : 'status-unpaid';
+    tbody.innerHTML += `
+      <tr>
+        <td>${escapeHtml(n.date)}</td>
+        <td>${escapeHtml(n.type)}</td>
+        <td>${escapeHtml(n.studentName)}<br><small>${escapeHtml(n.studentNo)}</small></td>
+        <td>${escapeHtml(n.message)}</td>
+        <td><span class="${statusClass}">${escapeHtml(n.status)}</span></td>
+      </tr>`;
+  });
+}
+
+function renderQRHistory() {
+  const tbody = document.getElementById('qrHistoryTable');
+  tbody.innerHTML = '';
+  qrLogs.forEach(log => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${escapeHtml(log.date)}</td>
+        <td>${escapeHtml(log.studentNo)}</td>
+        <td>${escapeHtml(log.studentName)}</td>
+        <td>${escapeHtml(log.scannerType)}</td>
+        <td>${escapeHtml(log.role)}</td>
+        <td>${log.valid ? 'Valid scan' : escapeHtml(log.decodedText || 'Invalid QR')}</td>
+      </tr>`;
+  });
+}
+
+function renderEventTable() {
+  const tbody = document.getElementById('eventTable');
+  tbody.innerHTML = '';
+  events.slice().reverse().forEach(evt => {
+    tbody.innerHTML += `<tr><td>${escapeHtml(evt.name)}</td><td>${escapeHtml(evt.section)}</td><td>₱${formatMoney(evt.amount)}</td><td>${escapeHtml(evt.date)}</td></tr>`;
+  });
+}
+
+function renderPayEventOptions() {
+  const select = document.getElementById('payEvent');
+  select.innerHTML = '';
+  if (events.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'No events yet';
+    select.appendChild(opt);
+    return;
+  }
+  events.slice().reverse().forEach(evt => {
+    const opt = document.createElement('option');
+    opt.value = evt.id;
+    opt.textContent = `${evt.name} • ${evt.section} • ₱${formatMoney(evt.amount)}`;
+    select.appendChild(opt);
+  });
+}
+
+function renderPaymentTable() {
+  const tbody = document.getElementById('paymentTable');
+  tbody.innerHTML = '';
+  payments.slice().reverse().forEach(p => {
+    tbody.innerHTML += `<tr><td>${escapeHtml(p.date)}</td><td>${escapeHtml(p.studentNo)}</td><td>${escapeHtml(p.studentName)}</td><td>${escapeHtml(p.eventName)}</td><td>${escapeHtml(p.section)}</td><td>${escapeHtml(p.method || 'Cash')}</td><td>₱${formatMoney(p.amount)}</td><td>${escapeHtml(p.reference || '-')}</td></tr>`;
+  });
+}
+
+function renderReport() {
+  const totalCollection = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+  let paidCount = 0;
+  let unpaidCount = 0;
+  students.forEach(s => {
+    if (getStatus(s) === 'Paid') paidCount++;
+    else unpaidCount++;
+  });
+  document.getElementById('totalStudents').innerText = students.length;
+  document.getElementById('totalCollection').innerText = totalCollection.toFixed(2);
+  document.getElementById('paidStudents').innerText = paidCount;
+  document.getElementById('unpaidStudents').innerText = unpaidCount;
+  document.getElementById('reportStudents').innerText = students.length;
+  document.getElementById('reportCollection').innerText = totalCollection.toFixed(2);
+  document.getElementById('reportPaid').innerText = paidCount;
+  document.getElementById('reportUnpaid').innerText = unpaidCount;
+}
+
+function generateReceipt(student, paymentRecord) {
+  const due = getDue(student);
+  const paid = getPaid(student);
+  const balance = getBalance(student);
+  const box = document.getElementById('receiptBox');
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="max-width:420px;margin:auto;border:1px solid #dbe3f0;padding:16px;border-radius:14px;background:#fff;color:#000;font-family:Arial,sans-serif">
+      <h3 style="margin:0 0 10px 0;text-align:center">Official Receipt</h3>
+      <p><strong>Date:</strong> ${escapeHtml(paymentRecord.date || new Date().toLocaleString())}</p>
+      <p><strong>Student:</strong> ${escapeHtml(student.name)}</p>
+      <p><strong>Student No.:</strong> ${escapeHtml(student.studentNo)}</p>
+      <p><strong>Payment Method:</strong> ${escapeHtml(paymentRecord.method || 'Cash')}</p>
+      <p><strong>Reference No.:</strong> ${escapeHtml(paymentRecord.reference || '-')}</p>
+      <p><strong>Event:</strong> ${escapeHtml(paymentRecord.eventName || 'Payment')}</p>
+      <p><strong>Amount:</strong> ₱${formatMoney(paymentRecord.amount)}</p>
+      <hr style="margin:12px 0">
+      <p><strong>Total Due:</strong> ₱${formatMoney(due)}</p>
+      <p><strong>Total Paid:</strong> ₱${formatMoney(paid)}</p>
+      <p><strong>Remaining Balance:</strong> ₱${formatMoney(balance)}</p>
+    </div>`;
+  showSection('receiptSection');
+}
+
+function createEvent() {
+  const name = document.getElementById('eventName').value.trim();
+  const section = document.getElementById('eventSection').value;
+  const amount = parseFloat(document.getElementById('eventAmount').value);
+  const date = document.getElementById('eventDate').value;
+  if (!name || !section || !date || Number.isNaN(amount) || amount <= 0) {
+    alert('Please complete event details.');
+    return;
+  }
+  const evt = { id: uid(), name, section, amount, date, createdAt: new Date().toISOString() };
+  events.push(evt);
+  const affectedStudents = students.filter(s => section === 'All Sections' || s.yearSection === section);
+  affectedStudents.forEach(student => {
+    if (getBalance(student) > 0) {
+      notify(student, 'New Event', `New fee "${name}" added with an amount of ₱${formatMoney(amount)}.`);
+    }
+  });
+  saveAll();
+  renderAll();
+  document.getElementById('eventName').value = '';
+  document.getElementById('eventAmount').value = '';
+  document.getElementById('eventDate').value = '';
+  alert('Event saved successfully.');
+}
+
+function recordPayment() {
+  const studentNo = document.getElementById('payStudentNo').value.trim();
+  const amount = parseFloat(document.getElementById('payAmount').value);
+  const eventId = document.getElementById('payEvent').value;
+  const note = document.getElementById('payNote').value.trim();
+  const method = document.getElementById('paymentMethod').value;
+  const reference = document.getElementById('paymentReference').value.trim();
+  const student = students.find(s => s.studentNo === studentNo);
+  const evt = events.find(e => e.id === eventId);
+  if (!student) { alert('Student not found.'); return; }
+  if (!evt) { alert('Please create or select an event first.'); return; }
+  if (Number.isNaN(amount) || amount <= 0) { alert('Invalid payment amount.'); return; }
+
+  const paymentRecord = {
+    id: uid(),
+    studentId: student.id,
+    studentNo: student.studentNo,
+    studentName: student.name,
+    eventName: evt.name,
+    section: evt.section,
+    amount,
+    note,
+    method,
+    reference,
+    date: new Date().toLocaleString(),
+    type: 'payment'
+  };
+  payments.push(paymentRecord);
+  saveAll();
+  renderAll();
+  generateReceipt(student, paymentRecord);
+  notify(student, 'Payment Received', `Payment of ₱${formatMoney(amount)} received via ${method}. Remaining balance: ₱${formatMoney(getBalance(student))}.`, { status: 'unread' });
+  if (method !== 'Cash') {
+    notify(student, 'Online Payment', `Online payment submitted. Reference: ${reference || 'N/A'}. Please verify it.`, { status: 'unread' });
+  }
+  document.getElementById('payStudentNo').value = '';
+  document.getElementById('payAmount').value = '';
+  document.getElementById('payNote').value = '';
+  document.getElementById('paymentReference').value = '';
+  alert('Payment recorded successfully.');
+}
+
+function fillScanPanel(prefix, student) {
+  const due = getDue(student);
+  const paid = getPaid(student);
+  const balance = getBalance(student);
+  document.getElementById(prefix + 'Name').innerText = `Name: ${student.name}`;
+  document.getElementById(prefix + 'No').innerText = `Student Number: ${student.studentNo}`;
+  document.getElementById(prefix + 'Due').innerText = `Total Due: ₱${formatMoney(due)}`;
+  document.getElementById(prefix + 'Paid').innerText = `Paid: ₱${formatMoney(paid)}`;
+  document.getElementById(prefix + 'Balance').innerText = `Remaining Balance: ₱${formatMoney(balance)}`;
+  document.getElementById(prefix + 'Status').innerText = `Status: ${getStatus(student)}`;
+}
+
+function parseQr(text) {
+  try {
+    const data = JSON.parse(text);
+    if (data && (data.studentId || data.studentNo)) return data;
+  } catch (e) {}
+  return { raw: String(text || '').trim() };
+}
+
+function findStudentFromQr(data) {
+  if (data.studentId) return students.find(s => s.id === data.studentId);
+  if (data.studentNo) return students.find(s => s.studentNo === data.studentNo);
+  if (data.raw) return students.find(s => s.id === data.raw || s.studentNo === data.raw);
+  return null;
+}
+
+function openStudentCard(studentNo) {
+  const student = students.find(s => s.studentNo === studentNo);
+  if (!student) return;
+  selectedStudentId = student.id;
+  document.getElementById('studentName').value = student.name;
+  document.getElementById('guardianName').value = student.guardian;
+  document.getElementById('contactNumber').value = student.contact;
+  if (document.getElementById('emailAddress')) document.getElementById('emailAddress').value = student.email || '';
+  document.getElementById('yearSection').value = student.yearSection;
+  document.getElementById('schoolYear').value = student.schoolYear;
+  document.getElementById('studentNo').value = student.studentNo;
+  fillCreateCard(student);
+  showSection('createCard');
+}
+
+function saveStudentCard() {
+  const name = document.getElementById('studentName').value.trim();
+  const guardian = document.getElementById('guardianName').value.trim();
+  const contact = document.getElementById('contactNumber').value.trim();
+  const email = document.getElementById('emailAddress')?.value.trim() || '';
+  const yearSection = document.getElementById('yearSection').value;
+  const schoolYear = document.getElementById('schoolYear').value.trim();
+  if (!name || !guardian || !contact || !yearSection || !schoolYear) {
+    alert('Please complete all required fields.');
+    return;
+  }
+
+  const student = {
+    id: uid(),
+    studentNo: consumeStudentNo(),
+    name,
+    guardian,
+    contact,
+    email,
+    yearSection,
+    schoolYear,
+    createdAt: new Date().toISOString()
+  };
+
+  students.push(student);
+  selectedStudentId = student.id;
+  saveAll();
+  renderAll();
+  fillCreateCard(student);
+  showSection('createCard');
+  notify(student, 'Student Card Created', `Student card created for ${student.name}.`);
+  alert('Student card saved successfully.');
+}
+
+function renderAll() {
+  renderStudentTable();
+  renderEventTable();
+  renderPayEventOptions();
+  renderPaymentTable();
+  renderReport();
+  renderNotifications();
+  renderQRHistory();
+  fillCurrentStudentCardIfAny();
+  updateRoleBadge();
+  saveAll();
+}
+
+function fillCurrentStudentCardIfAny() {
+  if (selectedStudentId) {
+    const student = students.find(s => s.id === selectedStudentId);
+    if (student) fillCreateCard(student);
+  }
+}
+
+function applyFilters() {
+  renderStudentTable();
+}
+
+function exportCSV() {
+  const rows = getVisibleStudentRows().map(s => ({
+    StudentNo: s.studentNo,
+    Name: s.name,
+    YearSection: s.yearSection,
+    Guardian: s.guardian,
+    Contact: s.contact,
+    Email: s.email || '',
+    Due: formatMoney(getDue(s)),
+    Paid: formatMoney(getPaid(s)),
+    Balance: formatMoney(getBalance(s)),
+    Status: getStatus(s)
+  }));
+  const headers = ['StudentNo', 'Name', 'YearSection', 'Guardian', 'Contact', 'Email', 'Due', 'Paid', 'Balance', 'Status'];
+  const csv = [headers.join(',')].concat(rows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))).join('\n');
+  downloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'student_records.csv');
+}
+
+function exportQRHistoryCSV() {
+  const rows = qrLogs.map(r => ({
+    Date: r.date,
+    StudentNo: r.studentNo,
+    Name: r.studentName,
+    Scanner: r.scannerType,
+    Role: r.role,
+    Valid: r.valid ? 'Yes' : 'No',
+    Details: r.decodedText || ''
+  }));
+  const headers = ['Date', 'StudentNo', 'Name', 'Scanner', 'Role', 'Valid', 'Details'];
+  const csv = [headers.join(',')].concat(rows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))).join('\n');
+  downloadFile(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), 'qr_history.csv');
+}
+
+function exportExcel() {
+  if (typeof XLSX === 'undefined') {
+    alert('Excel library failed to load.');
+    return;
+  }
+  const data = getVisibleStudentRows().map(s => ({
+    StudentNo: s.studentNo,
+    Name: s.name,
+    YearSection: s.yearSection,
+    Guardian: s.guardian,
+    Contact: s.contact,
+    Email: s.email || '',
+    Due: getDue(s),
+    Paid: getPaid(s),
+    Balance: getBalance(s),
+    Status: getStatus(s)
+  }));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Students');
+  XLSX.writeFile(wb, 'student_records.xlsx');
+}
+
+function exportPDF() {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert('PDF library failed to load.');
+    return;
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape' });
+  doc.setFontSize(16);
+  doc.text('Student Records', 14, 14);
+  doc.setFontSize(10);
+  let y = 24;
+  const lineHeight = 7;
+  const rows = getVisibleStudentRows();
+  const header = ['Student No', 'Name', 'Year & Section', 'Guardian', 'Contact', 'Email', 'Due', 'Paid', 'Balance', 'Status'];
+  doc.text(header.join(' | '), 14, y);
+  y += lineHeight;
+  rows.forEach(s => {
+    const line = [s.studentNo, s.name, s.yearSection, s.guardian, s.contact, s.email || '-', `₱${formatMoney(getDue(s))}`, `₱${formatMoney(getPaid(s))}`, `₱${formatMoney(getBalance(s))}`, getStatus(s)].join(' | ');
+    const wrapped = doc.splitTextToSize(line, 270);
+    wrapped.forEach(part => {
+      if (y > 190) { doc.addPage(); y = 14; }
+      doc.text(part, 14, y);
+      y += lineHeight;
+    });
+  });
+  doc.save('student_records.pdf');
+}
+
+function backupDatabase() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    students,
+    events,
+    payments,
+    qrLogs,
+    notifications,
+    users,
+    counter: getCounter()
+  };
+  downloadFile(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'school_payment_backup.json');
+}
+
+function restoreDatabase() {
+  const input = document.getElementById('restoreFile');
+  const file = input.files && input.files[0];
+  if (!file) {
+    alert('Choose a JSON backup file first.');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      students = safeArray(data.students);
+      events = safeArray(data.events);
+      payments = safeArray(data.payments);
+      qrLogs = safeArray(data.qrLogs);
+      notifications = safeArray(data.notifications);
+      users = safeArray(data.users);
+      if (!users.length) users = [...DEFAULT_USERS];
+      if (data.counter) saveCounter(Number(data.counter));
+      saveAll();
+      renderAll();
+      alert('Database restored successfully.');
+    } catch (err) {
+      alert('Invalid backup file.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function startPublicScanner() {
+  if (publicScannerRunning) return;
+  if (!isLoggedIn()) { showLoginModal(true); return; }
+  if (typeof Html5Qrcode === 'undefined') {
+    document.getElementById('scanOutput').innerText = 'Scanner library failed to load.';
+    return;
+  }
+  publicScannerRunning = true;
+  try {
+    publicScanner = new Html5Qrcode('reader');
+    await publicScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, decodedText => {
+      const data = parseQr(decodedText);
+      const signature = data.studentId || data.studentNo || data.raw;
+      if (signature === lastPublicScan) return;
+      lastPublicScan = signature;
+      const student = findStudentFromQr(data);
+      if (!student) {
+        document.getElementById('scanOutput').innerText = 'Wrong QR or unregistered card.';
+        document.getElementById('scanName').innerText = 'Name: -';
+        document.getElementById('scanNo').innerText = 'Student Number: -';
+        document.getElementById('scanDue').innerText = 'Total Due: ₱0.00';
+        document.getElementById('scanPaid').innerText = 'Paid: ₱0.00';
+        document.getElementById('scanBalance').innerText = 'Remaining Balance: ₱0.00';
+        document.getElementById('scanStatus').innerText = 'Status: Wrong QR';
+        logQrScan(null, 'Public Scanner', decodedText, false);
+        return;
+      }
+      document.getElementById('scanOutput').innerText = 'Success! Valid QR scanned.';
+      fillScanPanel('scan', student);
+      logQrScan(student, 'Public Scanner', decodedText, true);
+    }, () => {});
+  } catch (e) {
+    publicScannerRunning = false;
+    document.getElementById('scanOutput').innerText = 'Camera access failed. Check browser permission.';
+  }
+}
+
+async function stopPublicScanner() {
+  try {
+    if (publicScanner && publicScannerRunning) {
+      await publicScanner.stop();
+      await publicScanner.clear();
+    }
+  } catch (e) {}
+  publicScannerRunning = false;
+  publicScanner = null;
+}
+
+async function startAdminScanner() {
+  if (!isAdmin()) {
+    document.getElementById('adminOutput').innerText = 'Admin access required.';
+    return;
+  }
+  if (!adminUnlocked) {
+    document.getElementById('adminOutput').innerText = 'Admin panel is locked.';
+    return;
+  }
+  if (adminScannerRunning) return;
+  if (typeof Html5Qrcode === 'undefined') {
+    document.getElementById('adminOutput').innerText = 'Scanner library failed to load.';
+    return;
+  }
+  adminScannerRunning = true;
+  try {
+    adminScanner = new Html5Qrcode('adminReader');
+    await adminScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 240 }, decodedText => {
+      const data = parseQr(decodedText);
+      const signature = data.studentId || data.studentNo || data.raw;
+      if (signature === lastAdminScan) return;
+      lastAdminScan = signature;
+      const student = findStudentFromQr(data);
+      if (!student) {
+        currentAdminStudentId = null;
+        document.getElementById('adminOutput').innerText = 'Wrong QR or unregistered card.';
+        document.getElementById('adminName').innerText = 'Name: -';
+        document.getElementById('adminNo').innerText = 'Student Number: -';
+        document.getElementById('adminDue').innerText = 'Total Due: ₱0.00';
+        document.getElementById('adminPaid').innerText = 'Paid: ₱0.00';
+        document.getElementById('adminBalance').innerText = 'Balance: ₱0.00';
+        document.getElementById('adminStatus').innerText = 'Status: Wrong QR';
+        logQrScan(null, 'Admin Scanner', decodedText, false);
+        return;
+      }
+      currentAdminStudentId = student.id;
+      document.getElementById('adminOutput').innerText = `Success! ${student.name} scanned. Enter deposit amount and press Apply Deposit.`;
+      fillScanPanel('admin', student);
+      logQrScan(student, 'Admin Scanner', decodedText, true);
+    }, () => {});
+  } catch (e) {
+    adminScannerRunning = false;
+    document.getElementById('adminOutput').innerText = 'Admin scanner could not start. Check camera permission.';
+  }
+}
+
+async function stopAdminScanner() {
+  try {
+    if (adminScanner && adminScannerRunning) {
+      await adminScanner.stop();
+      await adminScanner.clear();
+    }
+  } catch (e) {}
+  adminScannerRunning = false;
+  adminScanner = null;
+}
+
+function applyDeposit() {
+  if (!isAdmin()) {
+    document.getElementById('adminOutput').innerText = 'Admin access required.';
+    return;
+  }
+  if (!adminUnlocked) {
+    document.getElementById('adminOutput').innerText = 'Admin access required.';
+    return;
+  }
+  const amount = parseFloat(document.getElementById('depositAmount').value);
+  if (!currentAdminStudentId) {
+    document.getElementById('adminOutput').innerText = 'Scan a student QR first.';
+    return;
+  }
+  if (Number.isNaN(amount) || amount <= 0) {
+    document.getElementById('adminOutput').innerText = 'Enter a valid deposit amount.';
+    return;
+  }
+  const student = students.find(s => s.id === currentAdminStudentId);
+  if (!student) {
+    document.getElementById('adminOutput').innerText = 'Student record not found.';
+    return;
+  }
+  if (!confirm(`Are you sure you want to deposit ₱${amount.toFixed(2)} to ${student.name}?`)) {
+    document.getElementById('adminOutput').innerText = 'Deposit cancelled.';
+    return;
+  }
+
+  const record = {
+    id: uid(),
+    studentId: student.id,
+    studentNo: student.studentNo,
+    studentName: student.name,
+    eventName: 'Admin Deposit',
+    section: student.yearSection,
+    amount,
+    note: 'Applied via admin scanner',
+    method: 'Admin',
+    reference: '-',
+    type: 'admin-deposit',
+    date: new Date().toLocaleString()
+  };
+  payments.push(record);
+  saveAll();
+  renderAll();
+  generateReceipt(student, record);
+  fillScanPanel('admin', student);
+  notify(student, 'Admin Deposit', `Deposit of ₱${amount.toFixed(2)} applied by admin.`);
+  document.getElementById('adminOutput').innerText = `Deposit of ₱${amount.toFixed(2)} applied to ${student.name}.`;
+  document.getElementById('depositAmount').value = '';
+}
+
+function initFilters() {
+  const sectionSelect = document.getElementById('filterSection');
+  if (!sectionSelect) return;
+  const current = sectionSelect.value || 'all';
+  sectionSelect.innerHTML = '<option value="all">All Sections</option>' + getSectionOptions().map(sec => `<option value="${escapeHtml(sec)}">${escapeHtml(sec)}</option>`).join('');
+  sectionSelect.value = current;
+}
+
+function init() {
+  loadDatabase().then(() => {
+    initFilters();
+    refreshStudentNoPreview();
+    updateCreatePreviewFromForm();
+    renderAll();
+    showSection('dashboard');
+    updateRoleBadge();
+    const loginModal = document.getElementById('loginModal');
+    if (!currentUser) showLoginModal(true);
+    if (document.getElementById('yearSection')) document.getElementById('yearSection').addEventListener('change', updateCreatePreviewFromForm);
+    ['studentName', 'guardianName', 'contactNumber', 'schoolYear', 'emailAddress'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', updateCreatePreviewFromForm);
+    });
+  });
+}
+
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
